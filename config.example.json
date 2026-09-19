@@ -1,0 +1,92 @@
+{
+  "_说明": {
+    "填写方式": "集中修改本文件即可；JSON 不支持注释，本 _说明 字段仅供阅读。Windows 路径建议使用 /。相对路径以本 JSON 所在目录为准。",
+    "llm.api_key": "填写模型 API Key；已有真实配置不要覆盖。INTERNSHIP_AGENT_API_KEY 环境变量可覆盖本字段。",
+    "paths.resume_path": "简历 PDF 的完整路径，例如 D:/download/我的简历.pdf。",
+    "paths.wechat_data_dir": "微信数据库目录；null 表示自动发现。",
+    "mail.gmail_account": "需要授权并保存草稿的 Gmail 邮箱。",
+    "mail.oauth_client_path": "Google Cloud 下载的桌面应用 OAuth 客户端 JSON 的路径；不需要在网页逐项输入。",
+    "mail.token_path": "授权令牌的保存路径，程序自动创建与刷新，不要手动填写令牌。",
+    "Gmail首次授权": "填好邮箱和 OAuth 客户端路径后，运行 python -m internship_agent gmail authorize，或网页中点击授权。插件登录不能代替脚本 OAuth 授权。",
+    "screening.instructions": "自然语言筛选 Prompt：说明目标、相邻方向、可实习天数和期限。",
+    "保存与发送": "网页保存默认配置会写回本文件；保存本地草稿后点击保存到 Gmail，或使用 gmail sync 命令。不会发送邮件。",
+    "app.web_port": "本机网页端口，默认8765；被占用时修改这里。",
+    "快速部署": "安装 Python 3.11+ 与 Node.js 22.12+，双击 setup.bat，修改本 JSON 后双击 start_web.bat。启动器不会覆盖已有配置。",
+    "sources.official_accounts.presets": "需要采集的公众号名称或 gh_ 标识，可配置多个；文章范围是本机收到并缓存的推送。",
+    "crawler": "max_tabs最多20；browser_path可指定Chrome/Edge路径，null自动发现；max_articles_per_run=0表示不限本轮篇数。默认无界面独立浏览器，失败或验证页保留状态待人工处理。"
+  },
+  "app": {
+    "timezone": "Asia/Shanghai",
+    "max_concurrency": 8,
+    "request_timeout_seconds": 90,
+    "retry_count": 3,
+    "web_port": 8765,
+    "open_browser": true
+  },
+  "paths": {
+    "wechat_data_dir": null,
+    "data_dir": "data",
+    "resume_path": "D:/download/我的简历.pdf"
+  },
+  "sources": {
+    "groups": {
+      "presets": [
+        "目标实习群"
+      ]
+    },
+    "official_accounts": {
+      "presets": []
+    }
+  },
+  "llm": {
+    "provider": "deepseek",
+    "base_url": "https://api.deepseek.com",
+    "api_key": "",
+    "model": "deepseek-v4-pro",
+    "temperature": 0.1
+  },
+  "filters": {
+    "cities": [
+      "北京"
+    ],
+    "industries": [
+      "金融"
+    ],
+    "subfields": {
+      "include": [
+        "投行"
+      ],
+      "exclude": []
+    }
+  },
+  "screening": {
+    "minimum_score": 70,
+    "generate_draft_above_score": 80,
+    "filter_mode": "ai_flexible",
+    "candidate_mode": "broad",
+    "instructions": "按岗位职责与业务实质判断，保留相关方向和信息待确认的选择，明确说明偏差。未明确到岗日期不直接排除。",
+    "start_time": null
+  },
+  "profile": {
+    "name": "",
+    "school": "",
+    "availability": "每周3天，持续3个月及以上，到岗日期面试沟通",
+    "resume_summary": ""
+  },
+  "mail": {
+    "provider": "simulated_gmail",
+    "auto_send": false,
+    "gmail_account": "yourname@gmail.com",
+    "oauth_client_path": "data/gmail/client.json",
+    "token_path": "data/gmail/token.json"
+  },
+  "crawler": {
+    "max_tabs": 20,
+    "page_timeout": 35,
+    "poll_interval": 0.25,
+    "refill_pause": 0.05,
+    "headless": true,
+    "browser_path": null,
+    "max_articles_per_run": 0
+  }
+}
