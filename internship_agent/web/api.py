@@ -5,7 +5,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field, ValidationError
@@ -13,6 +13,8 @@ from internship_agent.config.loader import load_config, save_config
 from internship_agent.domain.research import ResearchCriteria
 from internship_agent.pipeline.research_service import ResearchService
 from internship_agent.tencent_docs.mcp import MCPClient, DocsError
+from internship_agent.diagnostics import Diagnostics
+from internship_agent.network import EnvironmentSetupError
 from .tasks import TaskManager
 
 class ConfigChange(BaseModel):
@@ -27,7 +29,8 @@ class RunRequest(BaseModel):
 
 def create_app(config_path, frontend_dir=None):
     config_path = Path(config_path).resolve()
-    manager = TaskManager()
+    diagnostics = Diagnostics(config_path)
+    manager = TaskManager(diagnostics)
     @asynccontextmanager
     async def lifespan(app):
         yield
@@ -53,13 +56,16 @@ def create_app(config_path, frontend_dir=None):
     async def invalid(request, exc):
         return JSONResponse({'detail': '配置或输入无效，请检查来源、日期、运行状态和参数。'}, status_code=422)
     @app.exception_handler(DocsError)
+    @app.exception_handler(EnvironmentSetupError)
     async def docs_error(request, exc):
-        return JSONResponse({'detail': str(exc)}, status_code=409)
+        event_id=diagnostics.record_exception(exc,stage='connection_check')
+        return JSONResponse({'detail': diagnostics.hint(exc,'connection_check'), 'diagnostic_id':event_id}, status_code=409)
     @app.exception_handler(Exception)
     async def unexpected(request, exc):
-        return JSONResponse({'detail': f'操作失败（{type(exc).__name__}），请检查本地配置。'}, status_code=500)
+        event_id=diagnostics.record_exception(exc,stage='api')
+        return JSONResponse({'detail': diagnostics.hint(exc,'api'), 'diagnostic_id':event_id}, status_code=500)
     def settings(): return load_config(config_path)
-    def service(): return ResearchService(settings())
+    def service(): return ResearchService(settings(),diagnostics=diagnostics)
     def public(config):
         result = config.model_dump(mode='json')
         for section, key in [('llm', 'api_key'), ('tencent_docs', 'token')]:
@@ -79,6 +85,12 @@ def create_app(config_path, frontend_dir=None):
         config = load_config(config_path, overrides)
         save_config(config_path, config)
         return public(config)
+    @app.post('/api/diagnostics/check')
+    def check_environment(): return diagnostics.report()
+    @app.get('/api/diagnostics/export')
+    def export_diagnostics():
+        return Response(diagnostics.bundle(),media_type='application/zip',headers={
+            'Content-Disposition':'attachment; filename="EasyInternship-diagnostics.zip"'})
     @app.get('/api/overview')
     def overview():
         repo = service().repo

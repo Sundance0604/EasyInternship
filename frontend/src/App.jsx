@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {api, splitTags} from './api.js';
+import {api, splitTags, downloadDiagnostics} from './api.js';
 
 export default function App() {
   const [config,setConfig]=useState(null), [overview,setOverview]=useState({runs:[],sources:[]});
@@ -7,12 +7,13 @@ export default function App() {
   const [since,setSince]=useState(''), [until,setUntil]=useState(''), [publish,setPublish]=useState(true);
   const [message,setMessage]=useState(''), [busy,setBusy]=useState(false), [selected,setSelected]=useState(null);
   const [apiKey,setKey]=useState(''), [token,setToken]=useState('');
+  const [diagnostics,setDiagnostics]=useState(null);
   const task=overview.task, running=busy || task?.state==='running';
   async function refresh(){ const data=await api('/overview');setOverview(data);return data; }
   useEffect(()=>{api('/config').then(c=>{setConfig(c);setGroups(c.sources.groups.presets.join('\n'));setPrivate(c.sources.private_chats.presets.join('\n'));setOfficials(c.sources.official_accounts.presets.join('\n'));}).catch(e=>setMessage(e.message));refresh().catch(e=>setMessage(e.message));},[]);
   useEffect(()=>{if(task?.state!=='running')return;const id=setInterval(()=>refresh().catch(e=>setMessage(e.message)),1500);return()=>clearInterval(id);},[task?.state]);
   async function action(fn){setBusy(true);setMessage('');try{await fn();await refresh();}catch(e){setMessage(e.message);}finally{setBusy(false);}}
-  function overrides(){return {llm:{...config.llm,api_key:apiKey},tencent_docs:{...config.tencent_docs,token},research:config.research,sources:{groups:{presets:splitTags(groups)},private_chats:{presets:splitTags(privateChats)},official_accounts:{presets:splitTags(officials)}}};}
+  function overrides(){return {llm:{...config.llm,api_key:apiKey},tencent_docs:{...config.tencent_docs,token},paths:{wechat_data_dir:config.paths.wechat_data_dir||null},crawler:{...config.crawler,browser_path:config.crawler.browser_path||null},research:config.research,sources:{groups:{presets:splitTags(groups)},private_chats:{presets:splitTags(privateChats)},official_accounts:{presets:splitTags(officials)}}};}
   async function save(){const c=await api('/config',{method:'PUT',body:{overrides:overrides()}});setConfig(c);setKey('');setToken('');}
   async function start(){await save();let criteria;if(since||until){if(!since||!until)throw new Error('请同时填写开始和结束时间');criteria={start_time:new Date(since).toISOString(),end_time:new Date(until).toISOString()};}
     await api('/tasks',{method:'POST',body:{groups:splitTags(groups),private_chats:splitTags(privateChats),official_accounts:splitTags(officials),criteria,publish}});}
@@ -36,10 +37,13 @@ export default function App() {
       <label>腾讯文档 Token · {config.tencent_docs.token_configured?'已配置':'未配置'}<input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="留空保留已有 Token" autoComplete="new-password"/></label>
       <label>腾讯文档 file_id<input value={config.tencent_docs.file_id} onChange={e=>setConfig({...config,tencent_docs:{...config.tencent_docs,file_id:e.target.value}})}/></label>
       <label>腾讯文档链接<input value={config.tencent_docs.file_url} onChange={e=>setConfig({...config,tencent_docs:{...config.tencent_docs,file_url:e.target.value}})}/></label>
+      <label>本机微信数据库根目录<input value={config.paths.wechat_data_dir||''} onChange={e=>setConfig({...config,paths:{...config.paths,wechat_data_dir:e.target.value}})} placeholder="留空自动发现；换电脑后检查此路径"/></label>
+      <label>本机 Chrome/Edge 程序路径<input value={config.crawler.browser_path||''} onChange={e=>setConfig({...config,crawler:{...config.crawler,browser_path:e.target.value}})} placeholder="留空自动发现，如 C:/Program Files/.../msedge.exe"/></label>
       <button className="secondary" disabled={running} onClick={()=>action(async()=>{await save();const r=await api('/tencent-docs/check',{method:'POST'});setMessage(`腾讯文档连接成功，共 ${r.sheet_count} 个子表`);})}>保存并检查腾讯文档连接</button>
       <p className="muted">仅读取本机已登录且兼容的微信数据库；验证页、登录限制和图片正文会记录为待处理。</p>
     </section></div>
-    {task&&<section className="task"><strong>{task.message}</strong><span>{task.state} · {task.stage} · {task.current}/{task.total}</span>{task.state==='running'&&<button className="secondary" onClick={()=>action(()=>api(`/tasks/${task.id}/stop`,{method:'POST'}))}>停止任务</button>}</section>}
+    <section className="panel results"><h2>环境检查与错误日志</h2><p className="muted">检查本机路径、内置证书与证书环境变量，不连接外部接口。诊断包只包含脱敏的阶段、异常类型和调用栈，不含密钥、微信正文或数据库；可交给 AI 排查。</p><div className="actions"><button className="secondary" disabled={running} onClick={()=>action(async()=>{await save();setDiagnostics(await api('/diagnostics/check',{method:'POST'}));})}>检查本机环境</button><button className="secondary" disabled={busy} onClick={()=>action(downloadDiagnostics)}>导出诊断日志</button></div>{diagnostics&&<ul>{diagnostics.checks.map(check=><li key={check.code}><strong>{check.status.toUpperCase()} · {check.code}</strong>：{check.message}{check.path&&<span> · {check.path}</span>}</li>)}</ul>}</section>
+    {task&&<section className="task"><strong>{task.message}</strong><span>{task.state} · {task.stage} · {task.current}/{task.total}{task.diagnostic_id&&` · 日志编号 ${task.diagnostic_id.slice(0,8)}`}</span>{task.state==='running'&&<button className="secondary" onClick={()=>action(()=>api(`/tasks/${task.id}/stop`,{method:'POST'}))}>停止任务</button>}</section>}
     <section className="panel results"><div className="result-header"><div><h2>研报记录</h2><p className="muted">正文证据、抽样结果和写入状态保存在本机。每次写入追加新子表。</p></div><select value={run?.id||''} onChange={e=>setSelected(e.target.value)}>{overview.runs.map(r=><option key={r.id} value={r.id}>{r.window_end.slice(0,10)} · {r.rows.length} 篇 · {r.state} · {r.id.slice(0,6)}</option>)}</select></div>
       {!run?<div className="empty">填写来源后开始采集，合格的债券固收研究观点将显示在这里。</div>:<>
         <div className="run-meta"><span>合格候选 {run.qualified_pool_size} 篇 / 抽样 {run.rows.length} 篇 / 跳过 {run.skipped.length} 条</span>{run.publication?.url&&<a href={run.publication.url} target="_blank" rel="noreferrer">{run.publication.name} · {run.publication.verified?'已回读验证':'待核对'} ↗</a>}{!run.publication&&run.state==='ready'&&run.rows.length>0&&<button disabled={running} onClick={()=>action(()=>api(`/runs/${run.id}/publish`,{method:'POST'}))}>写入腾讯文档</button>}</div>

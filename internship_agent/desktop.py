@@ -67,7 +67,9 @@ def runtime_check():
             raise
     from zoneinfo import ZoneInfo
     from internship_agent.wechat.db import open_wechat
+    from internship_agent.network import tls_context
     ZoneInfo('Asia/Shanghai')
+    tls_context()
     frontend = resource_root() / 'frontend' / 'dist' / 'index.html'
     template = resource_root() / 'config.example.json'
     payload = json.loads(template.read_text(encoding='utf-8-sig'))
@@ -85,6 +87,8 @@ def main(argv=None):
     parser.add_argument('--port', type=int)
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--check-runtime', action='store_true')
+    parser.add_argument('--diagnose', action='store_true', help='离线检查本机环境，不启动采集')
+    parser.add_argument('--export-diagnostics', nargs='?', const='', default=None, metavar='ZIP_PATH', help='导出脱敏诊断 ZIP')
     args = parser.parse_args(argv)
     try:
         if args.check_runtime:
@@ -97,6 +101,13 @@ def main(argv=None):
                 raise
             path = ensure_config(Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'EasyInternship' / 'config.json')
         from .config.loader import load_config
+        from .diagnostics import Diagnostics
+        if args.diagnose:
+            print(json.dumps(Diagnostics(path).report(),ensure_ascii=False,indent=2))
+            return 0
+        if args.export_diagnostics is not None:
+            print('诊断包已导出：'+str(Diagnostics(path).export(args.export_diagnostics or None)))
+            return 0
         config = load_config(path)
         port = args.port if args.port is not None else config.app.web_port
         if not 1024 <= port <= 65535:
@@ -137,6 +148,12 @@ def main(argv=None):
     except Exception as exc:
         # Validation errors may contain secrets: show only the exception type.
         print(f'启动失败（{type(exc).__name__}）。请检查配置文件、目录权限和端口。', file=sys.stderr)
+        try:
+            from .diagnostics import Diagnostics
+            diagnostic=Diagnostics(locals().get('path', args.config or default_config_path()))
+            event_id=diagnostic.record_exception(exc,stage='startup')
+            print('错误编号：'+event_id+'；可用 --export-diagnostics 导出排查包。',file=sys.stderr)
+        except Exception: pass
         if argv is None and len(sys.argv) == 1 and getattr(sys, 'frozen', False):
             try: input('按回车关闭窗口…')
             except (EOFError, KeyboardInterrupt): pass

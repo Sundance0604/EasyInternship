@@ -3,6 +3,7 @@ import asyncio
 import html
 import random
 import re
+from contextlib import AsyncExitStack
 from datetime import datetime
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -37,10 +38,11 @@ def qualified(title, text, settings):
 
 
 class ResearchService:
-    def __init__(self, config, db_factory=open_wechat, provider_factory=OpenAICompatibleProvider):
+    def __init__(self, config, db_factory=open_wechat, provider_factory=OpenAICompatibleProvider, diagnostics=None):
         self.config = config
         self.repo = ResearchRepository(config.paths.data_dir)
         self.db_factory, self.provider_factory = db_factory, provider_factory
+        self.diagnostics = diagnostics
 
     async def execute(self, groups, private, officials, criteria, stop, progress, publish=False):
         local_day = datetime.now(ZoneInfo(self.config.app.timezone)).date()
@@ -52,7 +54,9 @@ class ResearchService:
         run = ResearchRun(id=uuid4().hex, window_start=criteria.start_time.isoformat(),
             window_end=criteria.end_time.isoformat(), seed=seed, target=rng.randint(s.sample_min, s.sample_max))
         self.repo.save_run(run)
+        phase = 'wechat_init'
         try:
+            progress(phase, 0, 1, '检查并打开本机微信数据库')
             db = self.db_factory(self.config.paths.wechat_data_dir)
             selected = {}
             for cls, names, prefix in [(WeChatGroupCollector, groups, 'group:'), (WeChatPrivateCollector, private, 'private:')]:
@@ -60,6 +64,8 @@ class ResearchService:
                 for name in dict.fromkeys(names):
                     if stop.is_set(): break
                     try:
+                        phase = 'source_read'
+                        progress(phase, 0, 1, '读取所选微信会话的本机历史')
                         matches = await collector.resolve_sources([name])
                         if not matches: raise LookupError('source not found')
                         self.repo.cache_sources(prefix + name, matches)
@@ -70,8 +76,12 @@ class ResearchService:
                             selected[source.id] = source
                     except Exception as exc:
                         run.errors[prefix + name] = type(exc).__name__ + ': 微信读取失败'
+                        if self.diagnostics:
+                            run.diagnostic_ids.append(self.diagnostics.record_exception(exc,stage=phase,run_id=run.id))
             if officials and not stop.is_set():
-                report = await OfficialService(db, self.repo, self.config, stop, progress).sync(officials, criteria, backfill=True)
+                phase = 'official_sync'
+                progress(phase, 0, 1, '读取所选公众号的本机推送缓存')
+                report = await OfficialService(db, self.repo, self.config, stop, progress, self.diagnostics, run.id).sync(officials, criteria, backfill=True)
                 run.errors.update(report.errors)
                 for name in officials:
                     selected.update({x.id: x for x in self.repo.cached_sources('official:' + name)})
@@ -96,9 +106,12 @@ class ResearchService:
                                 'metadata': {**item.metadata, 'origin_item_id': item.id, 'fetch_status': 'pending'}}))
                 else:
                     candidates.append(item)
+            phase = 'article_fetch'
+            progress(phase, 0, len(candidates), '检查候选内容并获取可访问的文章正文')
             await self.fetch_shared(candidates, stop, progress)
             accepted, seen, seen_reports = [], set(), set()
-            async with self.provider_factory(self.config, stop) as provider:
+            async with AsyncExitStack() as stack:
+                provider = None
                 for index, item in enumerate(candidates):
                     if stop.is_set(): break
                     title = item.title or item.content.split('\n')[0][:160]
@@ -115,8 +128,17 @@ class ResearchService:
                     key = stable_id('research-v1', text, title, self.config.llm.model, s.instructions)
                     try:
                         cached = self.repo.cached_digest(key)
-                        digest = Digest.model_validate(cached) if cached else await provider.complete('digest', PROMPT,
-                            {'title': title, 'text': text, 'instructions': s.instructions}, Digest)
+                        if cached:
+                            digest = Digest.model_validate(cached)
+                        else:
+                            if provider is None:
+                                phase = 'llm_init'
+                                progress(phase, index, len(candidates), '检查模型连接和本机证书配置')
+                                provider = await stack.enter_async_context(self.provider_factory(self.config, stop))
+                            phase = 'digest'
+                            progress(phase, index, len(candidates), '提炼债券观点并校验原文证据')
+                            digest = await provider.complete('digest', PROMPT,
+                                {'title': title, 'text': text, 'instructions': s.instructions}, Digest)
                         if not digest.eligible:
                             if not cached: self.repo.cache_digest(key, digest.model_dump(mode='json'))
                             run.skipped.append({'id': item.id, 'title': title, 'reason': digest.reason})
@@ -169,6 +191,9 @@ class ResearchService:
                         reason = reasons.get(str(exc)) if isinstance(exc, ValueError) else None
                         if reason: self.repo.discard_digest(key)
                         run.errors[item.id] = reason or type(exc).__name__ + ': 摘要提炼/证据校验失败'
+                        if self.diagnostics:
+                            run.diagnostic_ids.append(self.diagnostics.record_exception(exc,stage=phase,run_id=run.id))
+                            if not reason: run.errors[item.id] = self.diagnostics.hint(exc,phase)
                     progress('digest', index + 1, len(candidates), '债券固收主题复核与逐篇提炼')
             run.qualified_pool_size = len(accepted)
             pools = {}
@@ -182,13 +207,18 @@ class ResearchService:
                 run.errors['quantity'] = f'合格研报仅 {len(run.rows)} 篇，未以旧文或其他主题补足。'
             self.repo.save_run(run)
             if publish and run.rows and not stop.is_set():
+                phase = 'publish'
+                progress(phase, 0, len(run.rows), '写入腾讯文档并回读核验')
                 await self.publish(run.id, stop, progress)
                 run = self.repo.run(run.id)
             return run
-        except BaseException:
+        except BaseException as exc:
             persisted = self.repo.run(run.id)
             if not persisted.publication:
                 run.state = 'failed'
+                run.errors['fatal'] = self.diagnostics.hint(exc,phase) if self.diagnostics else type(exc).__name__+': 采集失败'
+                if self.diagnostics:
+                    run.diagnostic_ids.append(self.diagnostics.record_exception(exc,stage=phase,run_id=run.id))
                 self.repo.save_run(run)
             raise
 
@@ -223,4 +253,9 @@ class ResearchService:
             raise ValueError('没有可写入的研报')
         if run.publication:
             raise ValueError('本次运行已有写入记录，请先核对目标子表以避免重复写入')
-        return await publish_run(self.config, self.repo, run, stop, progress)
+        progress('publish',0,len(run.rows),'检查腾讯文档连接并写入新子表')
+        try:
+            return await publish_run(self.config, self.repo, run, stop, progress)
+        except Exception as exc:
+            if self.diagnostics:self.diagnostics.record_exception(exc,stage='publish',run_id=run_id)
+            raise

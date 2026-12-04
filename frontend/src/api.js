@@ -12,3 +12,11 @@ export async function api(path, options = {}) {
   return response.json();
 }
 export const splitTags = text => [...new Set(text.split(/[,，+\n;；]+/).map(x=>x.trim()).filter(Boolean))];
+
+export async function downloadDiagnostics() {
+  const response = await fetch('/api/diagnostics/export', {headers:{'X-Internship-Client':'1'}});
+  if (!response.ok) throw new Error('诊断包导出失败，请尝试 EXE 的 --export-diagnostics 参数');
+  const url=URL.createObjectURL(await response.blob());
+  const link=document.createElement('a'); link.href=url; link.download='EasyInternship-diagnostics.zip';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}

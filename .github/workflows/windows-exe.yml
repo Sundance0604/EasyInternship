@@ -52,4 +52,4 @@ jobs:
           gh release create "$RELEASE_TAG"
           dist/EasyInternship-v*-windows-x64.zip dist/SHA256SUMS.txt
           --title "EasyInternship $RELEASE_TAG · Windows 便携版"
-          --notes-file docs/releases/v0.3.0.md --prerelease
+          --notes-file "docs/releases/$RELEASE_TAG.md" --prerelease

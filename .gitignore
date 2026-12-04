@@ -41,3 +41,4 @@ browser-profile/
 *.exe
 *.zip
 wechatauto_logs/
+diagnostics/

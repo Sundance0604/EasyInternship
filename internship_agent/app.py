@@ -18,6 +18,8 @@ def parser():
     web.add_argument('--port', type=int)
     web.add_argument('--open', action='store_true', default=None, dest='open_browser')
     commands.add_parser('check-config'); commands.add_parser('check-tencent')
+    diagnose=commands.add_parser('diagnose',help='离线检查环境并可导出给 AI 排查的脱敏日志')
+    diagnose.add_argument('--output',type=Path)
     research = commands.add_parser('research')
     research.add_argument('--group', action='append', dest='groups')
     research.add_argument('--private', action='append', dest='private_chats')
@@ -27,6 +29,12 @@ def parser():
     return result
 
 async def run(args):
+    from .diagnostics import Diagnostics
+    diagnostic=Diagnostics(args.config)
+    if args.command == 'diagnose':
+        print(json.dumps(diagnostic.report(),ensure_ascii=False,indent=2))
+        if args.output:print('诊断包：'+str(diagnostic.export(args.output)))
+        return 0
     config = load_config(args.config)
     if args.command == 'check-config':
         from .config.check import check_config
@@ -48,7 +56,7 @@ async def run(args):
     private = args.private_chats if args.private_chats is not None else config.sources.private_chats.presets
     officials = args.official_accounts if args.official_accounts is not None else config.sources.official_accounts.presets
     if not (groups or private or officials): raise ValueError('请配置至少一个来源')
-    result = await ResearchService(config).execute(groups, private, officials, ResearchCriteria(start_time=start, end_time=end), Event(), lambda *a: None, not args.preview)
+    result = await ResearchService(config,diagnostics=diagnostic).execute(groups, private, officials, ResearchCriteria(start_time=start, end_time=end), Event(), lambda *a: None, not args.preview)
     print(result.model_dump_json(indent=2)); return 1 if result.errors else 0
 
 def main():
@@ -59,5 +67,8 @@ def main():
     try: return asyncio.run(run(args))
     except KeyboardInterrupt: return 130
     except Exception as exc:
-        print(f'操作失败（{type(exc).__name__}），请检查微信、模型和腾讯文档配置。'); return 1
+        from .diagnostics import Diagnostics
+        diagnostic=Diagnostics(args.config)
+        event_id=diagnostic.record_exception(exc,stage='cli')
+        print(diagnostic.hint(exc,'cli')+' 日志编号：'+event_id); return 1
 if __name__ == '__main__': raise SystemExit(main())

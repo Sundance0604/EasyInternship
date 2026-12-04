@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -40,7 +41,7 @@ def main():
     exe = ROOT/'dist'/'EasyInternship.exe'
     # This starts only an offline dependency check, never the server or a collection task.
     run([str(exe), '--check-runtime'])
-    version = '0.3.0'
+    version = tomllib.loads((ROOT/'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
     archive = exe.parent/f'EasyInternship-v{version}-windows-x64.zip'
     readme = ('EasyInternship 微信固收研报工作台\n\n'
         '解压后双击 EasyInternship.exe，浏览器会自动打开本地工作台。\n'
@@ -52,6 +53,7 @@ def main():
         '升级时替换 EXE 即可；保留 config.json 和 data/。\n'
         '若程序目录不可写，默认使用 %LOCALAPPDATA%/EasyInternship。\n'
         '高级参数：--config PATH --port 8766 --no-browser --check-runtime\n')
+    readme += '排查错误：在网页点击“检查本机环境”和“导出诊断日志”；也可执行 EasyInternship.exe --export-diagnostics。\n诊断包可交给 AI 排查，默认不含密钥、微信正文或数据库。\n'
     with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as output:
         output.write(exe, 'EasyInternship.exe')
         output.write(ROOT/'config.example.json', 'config.example.json')

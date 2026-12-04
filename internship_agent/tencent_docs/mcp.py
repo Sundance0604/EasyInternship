@@ -2,6 +2,7 @@
 import json
 import httpx
 import jsonschema
+from internship_agent.network import tls_context
 
 ENDPOINTS = {'tencent-docs': 'https://docs.qq.com/openapi/mcp',
              'sheet-mcp': 'https://docs.qq.com/api/v6/sheet/mcp'}
@@ -30,7 +31,7 @@ class MCPClient:
         if not token:
             raise DocsError('请先配置腾讯文档 Token。')
         self.service = service
-        self.client = httpx.AsyncClient(timeout=90, follow_redirects=False,
+        self.client = httpx.AsyncClient(timeout=90, follow_redirects=False, verify=tls_context(),
             headers={'Authorization': token, 'Accept': 'application/json, text/event-stream'})
         self.counter = 0
         self.tools = {}

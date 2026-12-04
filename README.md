@@ -97,6 +97,12 @@ python -m internship_agent web
 
 不传来源参数时使用配置；不传时间使用默认最近七天。`--preview` 只保存本地记录，之后在工作台写入。
 
+## 错误日志与 AI 排查
+
+页面新增“环境检查与错误日志”：可离线检查本机路径、浏览器、CA 证书和 SSL 环境变量，再导出脱敏 ZIP。发生错误时建议使用新版复现一次后导出；旧版本未保存的调用栈无法恢复。日志默认存放在 config.json 旁的 diagnostics/，应用重启后保留，不自动上传。
+
+EXE 也支持 `--diagnose` 和 `--export-diagnostics [ZIP路径]`，源码支持 `python -m internship_agent diagnose --output support.zip`。可将 ZIP 交给 Agent 排查，详见 [Agent 排查流程](docs/agent-debugging.md)。不要发送整个配置文件或微信数据库。
+
 ## 验证
 
 ```powershell

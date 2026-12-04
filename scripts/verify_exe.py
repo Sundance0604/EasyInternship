@@ -1,5 +1,6 @@
 """Offline smoke test of the real EXE, using a clean config and no Python/Node PATH."""
 import argparse
+import io
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import socket
 import subprocess
 import time
 import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,6 +28,8 @@ def main():
            if key.upper() not in ('PYTHONPATH', 'PYTHONHOME', 'INTERNSHIP_AGENT_API_KEY', 'TENCENT_DOCS_TOKEN')}
     windows = Path(env.get('SystemRoot', 'C:/Windows'))
     env['PATH'] = str(windows/'System32')+';'+str(windows)
+    # A stale certificate variable on another PC must not prevent opening the UI.
+    env['SSL_CERT_FILE'] = str(folder/'intentionally-missing-ca.pem')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
@@ -55,6 +59,10 @@ def main():
             assert not config['llm']['api_key_configured'] and not config['tencent_docs']['token_configured']
             assert 'api_key' not in config['llm'] and 'token' not in config['tencent_docs']
             assert json.loads(read('/api/overview'))['runs'] == []
+            with zipfile.ZipFile(io.BytesIO(read('/api/diagnostics/export'))) as archive:
+                report=json.loads(archive.read('diagnostics.json'))
+                assert any(x['code']=='SSL_CERT_FILE' and x['status']=='error' for x in report['checks'])
+                assert set(archive.namelist())=={'diagnostics.json','errors.jsonl','AI排查说明.txt'}
             second = subprocess.run(command, cwd=folder, env=env, capture_output=True, timeout=45)
             (folder/'repeat-launch.log').write_bytes(second.stdout+second.stderr)
             assert second.returncode == 0, 'Repeated launch did not reuse the existing server'

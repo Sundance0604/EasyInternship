@@ -41,4 +41,5 @@ class ResearchRun(BaseModel):
     qualified_pool_size: int = 0
     source_counts: dict[str, int] = Field(default_factory=dict)
     notes: list[str] = Field(default_factory=list)
+    diagnostic_ids: list[str] = Field(default_factory=list)
     publication: dict | None = None
