@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "internship-agent"
-version = "0.3.1"
+version = "0.3.2"
 description = "WeChat bond research collection and Tencent Docs publishing"
 requires-python = ">=3.11"
 dependencies = ["pydantic>=2,<3", "wechatauto-replica>=1.2.1,<2", "zstandard>=0.22", "tzdata", "httpx>=0.27,<1", "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "jsonschema>=4.23,<5", "DrissionPage>=4.1,<5", "lz4>=4,<5"]

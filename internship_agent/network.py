@@ -9,7 +9,17 @@ class EnvironmentSetupError(RuntimeError):
     pass
 
 
+def runtime_ca_file():
+    code = getattr(ssl.SSLContext.__new__, '__code__', None)
+    if code and 'codex-rejected-cas.pem' in code.co_consts:
+        return Path(ssl.__file__).with_name('codex-rejected-cas.pem')
+    return None
+
+
 def tls_context():
+    runtime_ca = runtime_ca_file()
+    if runtime_ca is not None and not runtime_ca.is_file():
+        raise EnvironmentSetupError('程序缺少 SSL 运行时证书资源，请用完整的最新版 EXE 替换。')
     cafile, capath = os.getenv('SSL_CERT_FILE'), os.getenv('SSL_CERT_DIR')
     if cafile:
         if not Path(cafile).is_file():

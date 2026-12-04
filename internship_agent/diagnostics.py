@@ -17,7 +17,7 @@ from uuid import uuid4
 import zipfile
 from .runtime import resource_root
 
-VERSION = '0.3.1'
+VERSION = '0.3.2'
 LOCK = RLock()
 AI_GUIDE = '''这是 EasyInternship 脱敏诊断包。请先读 diagnostics.json 和 errors.jsonl。
 仅按事件 ID、失败阶段、异常类型、缺失文件类别和调用栈定位；区分确认事实与推测。
@@ -129,6 +129,10 @@ class Diagnostics:
             add(var, 'ok' if valid else 'error', '未设置' if not value else ('路径有效' if valid else '环境变量指向不存在的证书路径'), value)
         ca = Path(certifi.where())
         add('bundled_ca', 'ok' if ca.is_file() else 'error', '内置 CA 证书', ca)
+        from .network import runtime_ca_file
+        runtime_ca = runtime_ca_file()
+        add('runtime_ca', 'ok' if runtime_ca is None or runtime_ca.is_file() else 'error',
+            '当前 Python 运行时无需额外证书资源' if runtime_ca is None else 'SSL 运行时证书资源', runtime_ca)
         front = resource_root()/'frontend'/'dist'/'index.html'
         add('frontend', 'ok' if front.is_file() else 'error', '网页资源', front)
         for package in ('httpx', 'certifi', 'wechatauto-replica', 'DrissionPage'):

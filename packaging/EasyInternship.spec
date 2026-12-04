@@ -1,11 +1,17 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
+import ssl
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH).parent
 datas = [(str(ROOT / 'frontend' / 'dist'), 'frontend/dist'),
          (str(ROOT / 'config.example.json'), '.')]
 binaries = []
+# Some managed Python distributions require this public CA policy resource in
+# SSLContext.__new__. Preserve it alongside frozen ssl.py; do not bypass it.
+runtime_ca = Path(ssl.__file__).with_name('codex-rejected-cas.pem')
+if runtime_ca.is_file():
+    datas.append((str(runtime_ca), '.'))
 hiddenimports = ['uvicorn.loops.asyncio', 'uvicorn.protocols.http.h11_impl',
                  'uvicorn.lifespan.on', 'win32crypt', 'win32api', 'pythoncom', 'pywintypes',
                  'lz4.block', 'zstandard', 'cryptography', 'wechatauto', 'DrissionPage',

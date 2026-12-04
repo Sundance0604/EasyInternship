@@ -75,6 +75,12 @@ def test_bad_ca_path_has_actionable_error_without_disabling_tls(tmp_path,monkeyp
     assert context.verify_mode==ssl.CERT_REQUIRED and context.check_hostname
 
 
+def test_missing_managed_runtime_resource_is_reported_before_ssl_constructor(tmp_path,monkeypatch):
+    monkeypatch.setattr('internship_agent.network.runtime_ca_file',lambda:tmp_path/'codex-rejected-cas.pem')
+    with pytest.raises(EnvironmentSetupError,match='SSL 运行时证书资源'):
+        tls_context()
+
+
 def test_invalid_config_still_exports_and_paths_are_sanitized(tmp_path):
     path=tmp_path/'config.json';path.write_text('{broken',encoding='utf-8')
     diagnostic=Diagnostics(path)
