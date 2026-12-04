@@ -5,11 +5,12 @@ from threading import Event, Lock
 from uuid import uuid4
 from fastapi.encoders import jsonable_encoder
 from internship_agent.llm.openai_compatible import ProviderError
-from internship_agent.mail.gmail import GmailError
+from internship_agent.tencent_docs.mcp import DocsError
 
 
 class TaskManager:
-    def __init__(self):
+    def __init__(self, diagnostics=None):
+        self.diagnostics=diagnostics
         self.pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='internship')
         self.lock=Lock(); self.tasks={}; self.active=None
 
@@ -34,8 +35,14 @@ class TaskManager:
                     self.tasks[task_id].update(state='cancelled' if stop.is_set() else ('partial_failure' if failed else 'succeeded'),
                                               result=jsonable_encoder(result),message='已停止并保存完成结果' if stop.is_set() else '任务完成')
             except Exception as exc:
-                message=str(exc) if isinstance(exc,(ProviderError,GmailError)) else f'操作失败（{type(exc).__name__}），请检查来源、文件路径与连接设置。'
-                with self.lock: self.tasks[task_id].update(state='failed',message=message)
+                stage=self.tasks[task_id]['stage']
+                event_id=None
+                if self.diagnostics:
+                    event_id=self.diagnostics.record_exception(exc,stage=stage,task_id=task_id)
+                    message=self.diagnostics.hint(exc,stage)
+                else:
+                    message=str(exc) if isinstance(exc,(ProviderError,DocsError)) else f'操作失败（{type(exc).__name__}），请导出诊断日志。'
+                with self.lock: self.tasks[task_id].update(state='failed',message=message,diagnostic_id=event_id)
         self.pool.submit(execute)
         return self.get(task_id)
 

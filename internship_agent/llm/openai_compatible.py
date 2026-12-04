@@ -4,6 +4,7 @@ import json
 import random
 import httpx
 from pydantic import ValidationError
+from internship_agent.network import tls_context
 
 
 class ProviderError(RuntimeError):
@@ -15,7 +16,7 @@ class OpenAICompatibleProvider:
         self.config = config
         self.stop = stop
         self.semaphore = asyncio.Semaphore(config.app.max_concurrency)
-        self.client = httpx.AsyncClient(timeout=config.app.request_timeout_seconds, follow_redirects=False,
+        self.client = httpx.AsyncClient(timeout=config.app.request_timeout_seconds, follow_redirects=False, verify=tls_context(),
             limits=httpx.Limits(max_connections=config.app.max_concurrency))
 
     async def __aenter__(self):

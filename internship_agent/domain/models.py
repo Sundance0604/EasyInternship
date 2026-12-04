@@ -16,7 +16,7 @@ def now() -> datetime:
 
 
 class ResolvedSource(BaseModel):
-    source_type: Literal['wechat_group', 'wechat_official_account'] = 'wechat_group'
+    source_type: Literal['wechat_group', 'wechat_private', 'wechat_official_account'] = 'wechat_group'
     source_name: str = Field(min_length=1)
     external_id: str = Field(min_length=1)
 
@@ -40,7 +40,7 @@ class SourceCheckpoint(BaseModel):
 
 class RawSourceItem(BaseModel):
     id: str
-    source_type: Literal['wechat_group', 'wechat_official_account']
+    source_type: Literal['wechat_group', 'wechat_private', 'wechat_official_account']
     source_id: str
     source_name: str
     published_at: AwareDatetime
