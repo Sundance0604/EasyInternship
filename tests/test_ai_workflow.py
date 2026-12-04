@@ -39,7 +39,7 @@ def test_dedup_evidence_and_selected_source_scope(tmp_path,monkeypatch):
     assert run.rows[0]['raw_text']==TEXT and run.rows[0]['analyst']==''
     assert run.rows[0]['title']=='国债利率周报' and run.rows[0]['published_date']=='2026-12-04'
     assert any(x['reason']=='重复正文' for x in run.skipped)
-    assert run.errors['quantity'] and service.repo.run(run.id).rows==run.rows
+    assert not run.errors and run.collection_mode=='all' and service.repo.run(run.id).rows==run.rows
 
 def test_quality_gate_and_rich_segments():
     assert qualified('国债周报',TEXT,Config().research)
@@ -55,13 +55,13 @@ def test_publish_appends_and_wraps_after_rich_with_readback(tmp_path,monkeypatch
     run=asyncio.run(service.execute(['A'],[],[],criteria,Event(),lambda *a:None))
     calls=[]
     class Client:
-        def __init__(self,token,service='sheet-mcp'):self.service=service
+        def __init__(self,token,service='sheet-mcp'):self.service=service;self.created=False
         async def __aenter__(self):return self
         async def __aexit__(self,*args):pass
         async def call(self,name,/,**args):
             calls.append((name,args))
-            if name=='get_sheet_info':return {'sheets':[]}
-            if name=='add_sheet':return {'sheet_id':'NEW'}
+            if name=='get_sheet_info':return {'sheets':[{'sheet_name':'new','sheet_id':'NEW','row_count':200,'col_count':26}] if self.created else []}
+            if name=='add_sheet':self.created=True;return {'sheet_id':'NEW'}
             if name=='get_cell_data':return {'csv_data':csv_text(run.rows)}
             if name=='get_cell_style':return {'cells':[{'wrap_text':True}]*3}
             return {}

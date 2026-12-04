@@ -32,8 +32,11 @@ class ResearchRun(BaseModel):
     state: str = 'running'
     window_start: str
     window_end: str
-    seed: int
-    target: int
+    # Missing mode identifies a pre-0.4 historical sampled run.
+    collection_mode: str = 'sample'
+    seed: int | None = None
+    target: int | None = None
+    filter_settings: dict = Field(default_factory=dict)
     rows: list[dict] = Field(default_factory=list)
     skipped: list[dict] = Field(default_factory=list)
     errors: dict[str, str] = Field(default_factory=dict)

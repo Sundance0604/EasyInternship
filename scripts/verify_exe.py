@@ -56,6 +56,7 @@ def main():
             for asset in re.findall(r'(?:src|href)="(/assets/[^"]+)"', html):
                 assert read(asset)
             config = json.loads(read('/api/config'))
+            assert 'sample_max' not in config['research'] and isinstance(config['research']['include_keywords'],list)
             assert not config['llm']['api_key_configured'] and not config['tencent_docs']['token_configured']
             assert 'api_key' not in config['llm'] and 'token' not in config['tencent_docs']
             assert json.loads(read('/api/overview'))['runs'] == []

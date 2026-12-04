@@ -61,9 +61,25 @@ class ResearchSettings(BaseModel):
     days: int = Field(default=7, ge=1, le=365)
     minimum_chinese_chars: int = Field(default=500, ge=100)
     minimum_bond_hits: int = Field(default=6, ge=1)
-    sample_min: int = Field(default=5, ge=1, le=50)
-    sample_max: int = Field(default=8, ge=1, le=50)
+    include_keywords: list[str] = Field(default_factory=lambda: [
+        '债', '国债', '利率', '信用', '城投', '二永', '国开', '政金', '利差', '资金面',
+        'DR001', 'DR007', 'MLF', '逆回购', '降息', '降准', '理财赎回', '久期', '票息', '收益率', '固收'], max_length=200)
+    exclude_keywords: list[str] = Field(default_factory=lambda: [
+        '日报', '晨报', '晨会', '快讯', '白皮书', '公告', '个股', '公司点评', '首次覆盖', '目标价', '金股', '基金产品'], max_length=200)
+    require_title_keyword: bool = True
+    exclude_in_body: bool = False
     instructions: str = ''
+
+    @field_validator('include_keywords', 'exclude_keywords')
+    @classmethod
+    def normalize_keywords(cls, values):
+        result, seen = [], set()
+        for value in values:
+            word = value.strip()
+            if len(word) > 80: raise ValueError('每个关键词最多80个字符')
+            if word and word.casefold() not in seen:
+                result.append(word); seen.add(word.casefold())
+        return result
 
 
 class CrawlerSettings(BaseModel):

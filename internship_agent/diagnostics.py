@@ -17,7 +17,7 @@ from uuid import uuid4
 import zipfile
 from .runtime import resource_root
 
-VERSION = '0.3.2'
+VERSION = '0.4.0'
 LOCK = RLock()
 AI_GUIDE = '''这是 EasyInternship 脱敏诊断包。请先读 diagnostics.json 和 errors.jsonl。
 仅按事件 ID、失败阶段、异常类型、缺失文件类别和调用栈定位；区分确认事实与推测。
@@ -145,6 +145,8 @@ class Diagnostics:
             add('config', 'error', '配置无法加载：'+type(exc).__name__)
             return result
         result['configuration'] = {'timezone': config.app.timezone, 'provider': config.llm.provider,
+            'collection_mode': 'all', 'include_keyword_count': len(config.research.include_keywords),
+            'exclude_keyword_count': len(config.research.exclude_keywords),
             'api_key_configured': bool(config.llm.api_key.get_secret_value()),
             'tencent_token_configured': bool(config.tencent_docs.token.get_secret_value()),
             'source_counts': {k: len(getattr(config.sources, k).presets) for k in ('groups', 'private_chats', 'official_accounts')}}

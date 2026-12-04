@@ -40,6 +40,9 @@ def save_config(path, config):
         existing.pop(key, None)
     if isinstance(existing.get('paths'), dict):
         existing['paths'].pop('resume_path', None)
+    if isinstance(existing.get('research'), dict):
+        for key in ('sample_min', 'sample_max'):
+            existing['research'].pop(key, None)
     payload = merge(existing, payload)
     from internship_agent.storage.files import atomic_text
     atomic_text(path, json.dumps(payload, ensure_ascii=False, indent=2))
