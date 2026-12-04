@@ -1,5 +1,6 @@
 """Validated bond research rows and provenance."""
 from datetime import date
+from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, AwareDatetime, model_validator
 
 
@@ -19,6 +20,8 @@ class Digest(BaseModel):
     eligible: bool
     reason: str
     team: str
+    team_basis: Literal['body', 'publisher', 'unknown'] = 'unknown'
+    team_evidence: str = ''
     stance: str
     logic: str
     strategy: str

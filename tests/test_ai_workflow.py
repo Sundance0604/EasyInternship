@@ -7,7 +7,7 @@ from internship_agent.domain.research import ResearchCriteria, Digest
 from internship_agent.pipeline.research_service import ResearchService, qualified
 from internship_agent.tencent_docs.writer import publish_run, rich, csv_text
 
-TEXT = '国债利率周报\n' + '国债收益率震荡，资金面平稳，关注久期与票息，信用利差仍需观察。'*35
+TEXT = '国债利率周报\n署名：测试固收团队\n' + '国债收益率震荡，资金面平稳，关注久期与票息，信用利差仍需观察。'*35
 TIME = datetime(2026,12,4,9,tzinfo=timezone.utc)
 
 class Provider:
@@ -15,7 +15,7 @@ class Provider:
     async def __aenter__(self): return self
     async def __aexit__(self,*args): pass
     async def complete(self,*args):
-        return Digest(eligible=True,reason='',team='测试固收团队',stance='债市震荡，原文未提供明确量化锚',logic='(1)资金面平稳。(2)关注久期。(3)观察信用利差。',strategy='观察国债收益率与信用利差（模型归纳）。',report_date=None,date_evidence='',evidence=['国债收益率震荡','资金面平稳'])
+        return Digest(eligible=True,reason='',team='测试固收团队',team_basis='body',team_evidence='署名：测试固收团队',stance='债市震荡，原文未提供明确量化锚',logic='(1)资金面平稳。(2)关注久期。(3)观察信用利差。',strategy='观察国债收益率与信用利差（模型归纳）。',report_date=None,date_evidence='',evidence=['国债收益率震荡','资金面平稳'])
 
 def prepare(tmp_path, monkeypatch):
     config=Config();config.paths.data_dir=tmp_path

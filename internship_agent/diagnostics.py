@@ -17,7 +17,7 @@ from uuid import uuid4
 import zipfile
 from .runtime import resource_root
 
-VERSION = '0.4.0'
+VERSION = '0.4.1'
 LOCK = RLock()
 AI_GUIDE = '''这是 EasyInternship 脱敏诊断包。请先读 diagnostics.json 和 errors.jsonl。
 仅按事件 ID、失败阶段、异常类型、缺失文件类别和调用栈定位；区分确认事实与推测。

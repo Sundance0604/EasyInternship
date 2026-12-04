@@ -78,6 +78,21 @@ def _extract_text_from_tab(tab):
 
     return "", "content_not_ready"
 
+def _extract_publisher_from_tab(tab):
+    """Read the publisher header, separately from the article's authorship."""
+    result = {'publisher_name': '', 'publisher_source': '', 'publisher_metadata_version': 1}
+    try:
+        if urlsplit(tab.url).hostname != 'mp.weixin.qq.com':
+            return result
+        node = tab.ele('#js_name', timeout=0)
+        name = ' '.join(normalize_web_text(node.text).split()) if node else ''
+        if name and len(name) <= 200:
+            result.update(publisher_name=name, publisher_source='article_header')
+    except Exception:
+        pass
+    return result
+
+
 def scrape_articles_browser_windowed(
     articles,
     max_tabs=20,
@@ -216,6 +231,7 @@ def scrape_articles_browser_windowed(
                         "content_text": text,
                         "content_chars": len(text),
                         "fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        **_extract_publisher_from_tab(tab),
                     }
                     apply_result(url, result)
                     finished_urls.append(url)
@@ -248,6 +264,7 @@ def scrape_articles_browser_windowed(
                             "content_text": text,
                             "content_chars": len(text),
                             "fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                            **_extract_publisher_from_tab(tab),
                         }
                     else:
                         result = empty_fetch_result("timeout")
