@@ -11,11 +11,4 @@ export async function api(path, options = {}) {
   }
   return response.json();
 }
-export async function downloadDraft(id) {
-  const response = await fetch(`/api/drafts/${id}/eml`, {headers:{'X-Internship-Client':'1'}});
-  if (!response.ok) throw new Error('草稿导出失败');
-  const url=URL.createObjectURL(await response.blob());
-  const link=document.createElement('a'); link.href=url; link.download='application.eml'; link.click();
-  setTimeout(()=>URL.revokeObjectURL(url), 1000);
-}
 export const splitTags = text => [...new Set(text.split(/[,，+\n;；]+/).map(x=>x.trim()).filter(Boolean))];

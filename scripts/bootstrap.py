@@ -27,7 +27,7 @@ def main():
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(ROOT/'config.example.json',target)
         print('Created configuration:',target)
-        print('Edit this JSON with your own paths, API key and Gmail account. No existing configuration was replaced.')
+        print('Edit this JSON with your own WeChat sources, model API key and Tencent Docs token. No existing configuration was replaced.')
     try:
         raw_config=json.loads(target.read_text(encoding='utf-8-sig'))
     except json.JSONDecodeError as exc:

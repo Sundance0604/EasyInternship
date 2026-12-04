@@ -10,6 +10,7 @@ from .common import format_time, md5_username, normalize_sender_id, table_exists
 from .db import read_message_rows
 from .group_resolver import find_groups, load_contact_names
 from .message_parser import clean_group_content, get_base_type
+from .message_parser import decode_payload, extract_xml_text
 from .sender_resolver import explicit_sender_from_row, filehelper_self_ids
 
 
@@ -29,7 +30,7 @@ class WeChatGroupCollector:
         return (await self.collect_batch(source, checkpoint)).items
 
     async def collect_batch(self, source, checkpoint, start=None, end=None):
-        if source.source_type != 'wechat_group':
+        if source.source_type not in ('wechat_group', 'wechat_private'):
             raise ValueError('WeChatGroupCollector only accepts groups')
         for bound in (start, end):
             if bound is not None and (bound.tzinfo is None or bound.utcoffset() is None):
@@ -97,11 +98,14 @@ class WeChatGroupCollector:
                     ts = float(row['create_time'])
                     if ts > 10_000_000_000:
                         ts /= 1000
+                    card = decode_payload(row.get('message_content')) or decode_payload(row.get('compress_content')) or ''
+                    url = extract_xml_text(card, 'url') if get_base_type(row.get('local_type')) == 49 else None
                     items.append(RawSourceItem(
                         id=stable_id(source.source_type, source.external_id, shard, row['local_id']),
                         source_type=source.source_type, source_id=source.id, source_name=source.source_name,
                         published_at=datetime.fromtimestamp(ts, timezone.utc), speaker=speaker,
                         content=clean_group_content(row, known, source.external_id), raw_type=row.get('local_type'),
+                        url=url or None, title=extract_xml_text(card, 'title') if url else None,
                         metadata={'legacy_time': format_time(row['create_time']), 'shard': shard,
                                   'sort_seq': row.get('sort_seq') or 0, 'local_id': row['local_id'],
                                   'sender_id': sid, 'sender_wxid': sender or ''}))

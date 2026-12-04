@@ -5,7 +5,7 @@ from threading import Event, Lock
 from uuid import uuid4
 from fastapi.encoders import jsonable_encoder
 from internship_agent.llm.openai_compatible import ProviderError
-from internship_agent.mail.gmail import GmailError
+from internship_agent.tencent_docs.mcp import DocsError
 
 
 class TaskManager:
@@ -34,7 +34,7 @@ class TaskManager:
                     self.tasks[task_id].update(state='cancelled' if stop.is_set() else ('partial_failure' if failed else 'succeeded'),
                                               result=jsonable_encoder(result),message='已停止并保存完成结果' if stop.is_set() else '任务完成')
             except Exception as exc:
-                message=str(exc) if isinstance(exc,(ProviderError,GmailError)) else f'操作失败（{type(exc).__name__}），请检查来源、文件路径与连接设置。'
+                message=str(exc) if isinstance(exc,(ProviderError,DocsError)) else f'操作失败（{type(exc).__name__}），请检查来源、文件路径与连接设置。'
                 with self.lock: self.tasks[task_id].update(state='failed',message=message)
         self.pool.submit(execute)
         return self.get(task_id)

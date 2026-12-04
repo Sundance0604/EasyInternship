@@ -2,7 +2,7 @@
 import json
 import re
 from internship_agent.domain.models import RawSourceItem
-from .job_repository import JobRepository
+from .repositories import Repository
 
 SUCCESS={'ok','manual_required','image_required'}
 RETAINED=SUCCESS|{'blocked_or_verification'}
@@ -13,12 +13,12 @@ def classify_article(result):
     status=result.get('fetch_status','pending')
     if status=='ok':
         if re.search(r'回复.{0,25}(获取|获得|领取|投递|简历|邮箱)|后台.{0,12}回复',text):
-            result['fetch_status']='manual_required';result['manual_reason']='原文要求回复关键词；需人工获取或核对投递方式'
+            result['fetch_status']='manual_required';result['manual_reason']='原文要求回复关键词；需人工获取完整内容'
         elif len(text)<180 and re.search(r'详情.{0,5}(图|海报)|见.{0,5}(图|海报)|扫码|二维码',text):
             result['fetch_status']='image_required';result['manual_reason']='正文信息较少，需人工查看图片或二维码'
         elif len(text)<80:
-            result['fetch_status']='manual_required';result['manual_reason']='正文过短或仅含公众号页尾，需人工打开原文检查图片或其他招聘信息'
-    if result.get('fetch_status')=='image_required':result.setdefault('manual_reason','岗位信息可能位于图片中，文字模式无法完整解析')
+            result['fetch_status']='manual_required';result['manual_reason']='正文过短或仅含公众号页尾，需人工打开原文检查'
+    if result.get('fetch_status')=='image_required':result.setdefault('manual_reason','正文可能位于图片中，文字模式无法完整解析')
     return result
 
 def unique_articles(items):
@@ -36,7 +36,7 @@ def unique_articles(items):
     return list(selected.values())
 
 
-class ArticleRepository(JobRepository):
+class ArticleRepository(Repository):
     def __init__(self,data_dir):
         super().__init__(data_dir)
         with self.connect() as conn:

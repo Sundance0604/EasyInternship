@@ -23,7 +23,6 @@ class AppSettings(BaseModel):
 class PathSettings(BaseModel):
     wechat_data_dir: Path | None = None
     data_dir: Path = Path('data')
-    resume_path: Path | None = None
 
 
 class Presets(BaseModel):
@@ -32,6 +31,7 @@ class Presets(BaseModel):
 
 class SourceSettings(BaseModel):
     groups: Presets = Field(default_factory=Presets)
+    private_chats: Presets = Field(default_factory=Presets)
     official_accounts: Presets = Field(default_factory=Presets)
 
 
@@ -51,39 +51,19 @@ class LLMSettings(BaseModel):
         return value.rstrip('/')
 
 
-class Subfields(BaseModel):
-    include: list[str] = Field(default_factory=list)
-    exclude: list[str] = Field(default_factory=list)
+class TencentDocsSettings(BaseModel):
+    token: SecretStr = SecretStr('')
+    file_id: str = 'baOizPbFqxAa'
+    file_url: str = 'https://docs.qq.com/sheet/DYmFPaXpQYkZxeEFh'
 
 
-class FilterSettings(BaseModel):
-    cities: list[str] = Field(default_factory=lambda: ['深圳', '北京'])
-    industries: list[str] = Field(default_factory=lambda: ['金融', '互联网'])
-    subfields: Subfields = Field(default_factory=Subfields)
-
-
-class ScreeningSettings(BaseModel):
-    instructions: str = ""
-    filter_mode: Literal["strict", "ai_flexible"] = "strict"
-    candidate_mode: Literal["heuristic", "broad"] = "heuristic"
-    start_time: AwareDatetime | None = None
-    minimum_score: int = Field(default=70, ge=0, le=100)
-    generate_draft_above_score: int = Field(default=80, ge=0, le=100)
-
-
-class ProfileSettings(BaseModel):
-    name: str = ''
-    school: str = ''
-    availability: str = ''
-    resume_summary: str = ''
-
-
-class MailSettings(BaseModel):
-    provider: Literal['simulated_gmail', 'gmail'] = 'simulated_gmail'
-    gmail_account: str = ''
-    oauth_client_path: Path | None = None
-    token_path: Path | None = None
-    auto_send: Literal[False] = False
+class ResearchSettings(BaseModel):
+    days: int = Field(default=7, ge=1, le=365)
+    minimum_chinese_chars: int = Field(default=500, ge=100)
+    minimum_bond_hits: int = Field(default=6, ge=1)
+    sample_min: int = Field(default=5, ge=1, le=50)
+    sample_max: int = Field(default=8, ge=1, le=50)
+    instructions: str = ''
 
 
 class CrawlerSettings(BaseModel):
@@ -102,7 +82,5 @@ class Config(BaseModel):
     paths: PathSettings = Field(default_factory=PathSettings)
     sources: SourceSettings = Field(default_factory=SourceSettings)
     llm: LLMSettings = Field(default_factory=LLMSettings)
-    filters: FilterSettings = Field(default_factory=FilterSettings)
-    screening: ScreeningSettings = Field(default_factory=ScreeningSettings)
-    profile: ProfileSettings = Field(default_factory=ProfileSettings)
-    mail: MailSettings = Field(default_factory=MailSettings)
+    research: ResearchSettings = Field(default_factory=ResearchSettings)
+    tencent_docs: TencentDocsSettings = Field(default_factory=TencentDocsSettings)
