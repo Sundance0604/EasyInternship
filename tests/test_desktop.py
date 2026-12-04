@@ -1,6 +1,17 @@
 import json
+import io
 from pathlib import Path
 from internship_agent import runtime, desktop
+
+
+def test_console_supports_chinese_with_ascii_system_default(monkeypatch):
+    output = io.BytesIO()
+    stream = io.TextIOWrapper(output, encoding='ascii')
+    monkeypatch.setattr(desktop.sys, 'stdout', stream)
+    desktop.configure_console()
+    stream.write('微信固收研报')
+    stream.flush()
+    assert output.getvalue().decode('utf-8') == '微信固收研报'
 
 
 def test_frozen_assets_and_config_are_separate(tmp_path, monkeypatch):

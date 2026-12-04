@@ -15,6 +15,13 @@ import webbrowser
 from .runtime import resource_root, default_config_path
 
 
+def configure_console():
+    # Windows machines using a Western ANSI codepage must still display Chinese.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='replace')
+
+
 def ensure_config(path):
     path = Path(path).resolve()
     if not path.exists():
@@ -72,6 +79,7 @@ def runtime_check():
 
 
 def main(argv=None):
+    configure_console()
     parser = argparse.ArgumentParser(description='EasyInternship 微信固收研报工作台')
     parser.add_argument('--config', type=Path)
     parser.add_argument('--port', type=int)

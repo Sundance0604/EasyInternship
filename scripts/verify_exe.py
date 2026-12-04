@@ -61,6 +61,10 @@ def main():
             assert json.loads(read('/api/health')) == health
             print(json.dumps({'exe_smoke': 'ok', 'clean_path': True, 'unicode_paths': True,
                 'frontend_assets': True, 'no_external_python_or_node': True, 'repeat_launch': True}))
+        except BaseException:
+            log.flush()
+            print(log_path.read_text(encoding='utf-8', errors='replace'))
+            raise
         finally:
             # Terminate only this temporary test instance and its one-file bootloader child.
             cleanup = subprocess.run([str(windows/'System32'/'taskkill.exe'), '/PID', str(process.pid), '/T', '/F'], capture_output=True)

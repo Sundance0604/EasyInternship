@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'codex/**']
+    tags: ['v*']
   pull_request:
 permissions:
   contents: read
@@ -31,3 +32,24 @@ jobs:
             dist/EasyInternship.exe
             dist/EasyInternship-v*-windows-x64.zip
             dist/SHA256SUMS.txt
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: EasyInternship-windows-x64
+          path: dist
+      - name: Publish tested Windows portable archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: >-
+          gh release create "$RELEASE_TAG"
+          dist/EasyInternship-v*-windows-x64.zip dist/SHA256SUMS.txt
+          --title "EasyInternship $RELEASE_TAG · Windows 便携版"
+          --notes-file docs/releases/v0.3.0.md --prerelease
